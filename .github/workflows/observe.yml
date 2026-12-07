@@ -1,0 +1,30 @@
+name: Availability check
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_transitions:
+        description: Simulate an incident and recovery
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: observation-${{ inputs.test_transitions && 'test' || 'live' }}
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.event_name == 'workflow_dispatch' || vars.OBSERVE_ACTIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B observe.py
+        env:
+          CHECK_RULES: ${{ secrets.CHECK_RULES }}
+          SIGNAL: ${{ secrets.SIGNAL }}
+          TEST_SIGNAL: ${{ secrets.TEST_SIGNAL }}
+          TEST_TRANSITIONS: ${{ inputs.test_transitions || false }}
